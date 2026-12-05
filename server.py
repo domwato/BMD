@@ -362,7 +362,10 @@ class MockCamera:
                 iris["continuousApertureAutoExposure"] = True
                 await self._set("/lens/iris", iris)
             if path == "/lens/iris":
-                if "normalised" in body:
+                if "adjustmentStep" in body:
+                    steps = int(body["adjustmentStep"]) * int(os.environ.get("MOCK_IRIS_SIGN", "1"))
+                    value = self._iris(stop=self.s[path]["apertureStop"] * 2 ** (steps / 6))
+                elif "normalised" in body:
                     value = self._iris(n=float(body["normalised"]))
                 elif "apertureStop" in body:
                     value = self._iris(stop=float(body["apertureStop"]))

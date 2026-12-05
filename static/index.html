@@ -243,7 +243,7 @@
     <h2>Iris <span class="badge hidden" id="irisAuto">AUTO</span><span class="muted" id="irisNote"></span></h2>
     <div class="irishead"><span class="big" id="irisVal">f/—</span></div>
     <input type="range" id="iris" min="0" max="1" step="0.001" data-vertical data-invert
-           data-plus="▲<small>OPEN ⅓</small>" data-minus="▼<small>CLOSE ⅓</small>">
+           data-plus="▲<small>OPEN</small>" data-minus="▼<small>CLOSE</small>">
     <div class="autorow">
       <button class="btn" id="aeToggle">AUTO<small id="aeToggleSub">off</small></button>
       <button class="btn" id="aeOnce">ONE-SHOT<small id="aeOnceSub">EV 0</small></button>
@@ -610,12 +610,43 @@ async function irisByStops(stops) {
   optimistic('/lens/iris', {apertureStop: target});
   return put('/lens/iris', {apertureStop: target});
 }
+/* Iris ▲/▼: ask the camera for one of its own iris steps (adjustmentStep), so we don't depend on the
+   units of apertureStop. Which sign opens isn't documented, so the first step is checked against
+   apertureStop (bigger = more closed, whatever its units) and the sign is flipped if needed. */
+let irisSign = 1, irisSignKnown = false, irisStepBusy = false;     // irisSign +1: positive step closes
+try { irisSign = +(localStorage.getItem('ccu.irisSign') || 1); irisSignKnown = localStorage.getItem('ccu.irisSignKnown') === '1'; } catch {}
+async function readIris() {
+  const r = await api('GET', '/lens/iris');
+  if (r.status === 200 && r.data) { state['/lens/iris'] = r.data; render('/lens/iris'); return r.data; }
+  return null;
+}
+async function irisStep(open) {
+  if (state['/lens/iris']?.continuousApertureAutoExposure) return irisAutoMsg();
+  if (irisStepBusy) return;
+  irisStepBusy = true;
+  try {
+    const want = open ? -1 : 1;                                    // direction of apertureStop change
+    const before = state['/lens/iris']?.apertureStop;
+    const r = await api('PUT', '/lens/iris', {adjustmentStep: want * irisSign});
+    if (r.status === 403) return irisAutoMsg();
+    if (r.status >= 300 || r.status === 0) { await irisByStops(want / 3); return; }   // camera without adjustmentStep
+    if (!irisSignKnown && before !== undefined) {
+      await sleep(300);
+      const after = (await readIris())?.apertureStop;
+      if (after !== undefined && after !== before) {
+        if (Math.sign(after - before) !== want) {                  // went the wrong way: flip and correct
+          irisSign = -irisSign;
+          await api('PUT', '/lens/iris', {adjustmentStep: 2 * want * irisSign});
+        }
+        irisSignKnown = true;
+        try { localStorage.setItem('ccu.irisSign', irisSign); localStorage.setItem('ccu.irisSignKnown', '1'); } catch {}
+      }
+    }
+  } finally { irisStepBusy = false; }
+}
 enhanceRange(irisEl, {
   disabledLabel: 'AUTO',
-  onStep: dir => {
-    if (state['/lens/iris']?.continuousApertureAutoExposure) return irisAutoMsg();
-    irisByStops(-dir / 3);                         // top button = open
-  },
+  onStep: dir => irisStep(dir > 0),                // top button = open
 });
 bindSlider(irisEl, v => put('/lens/iris', {normalised: v}));
 function nudgeIris(d) {
@@ -678,9 +709,14 @@ async function oneShotWithEv() {
     }
     if (!f) { toast('Could not read iris after one-shot'); return; }
     state['/lens/iris'] = {...(state['/lens/iris'] || {}), apertureStop: f};
+    // offset in the camera's own iris steps (normally ⅓ stop each): +1 EV = 3 steps open
+    const steps = Math.round(ev * 3);
     for (let tries = 0; tries < 4; tries++) {          // camera may still hold the iris for a moment (403)
-      const res = await irisByStops(-ev);
-      if (!res || res.status !== 403) break;
+      let res;
+      if (irisSignKnown) res = await api('PUT', '/lens/iris', {adjustmentStep: -steps * irisSign});
+      else { for (let i = 0; i < Math.abs(steps); i++) await irisStep(steps > 0); res = {status: 204}; }
+      if (res.status === 400 || res.status === 0) { await irisByStops(-ev); break; }   // no adjustmentStep support
+      if (res.status !== 403) break;
       await sleep(400);
     }
   } finally { oneShotBusy = false; btn.disabled = false; updateAeButtons(); }

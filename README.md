@@ -102,7 +102,7 @@ If nothing turns up, check:
 The page is built for **touch screens first** (tablet or phone), and it works the same with a mouse.
 
 - **CCU tab:**
-  - **Iris:** a big vertical fader. Push up to open. The ▲/▼ buttons move ⅓ stop, and AUTO and ONE-SHOT sit underneath.
+  - **Iris:** a big vertical fader. Push up to open. The ▲/▼ buttons move one iris step (the lens's own step, normally ⅓ stop), and AUTO and ONE-SHOT sit underneath.
   - **ISO, shutter and Kelvin:** big **− value +** steppers. Hold − or + to repeat. Tap the value to get a full-screen picker
     (native ISOs are marked).
   - **Other controls:** quick native-ISO buttons, WB presets and Auto WB, tint, focus with auto focus, zoom, and ND
@@ -141,7 +141,7 @@ and show an AUTO badge. The camera has **no auto ISO/gain**, so set ISO yourself
 The camera's API has no exposure compensation, so the options sheet adds two of its own:
 
 - **One-shot EV:** after each One-shot, the CCU waits for the iris to settle and then offsets it by this many stops
-  (+ is brighter). It's reliable, but it isn't continuous.
+  (+ is brighter), using the camera's own iris steps (normally ⅓ stop each, so +1 EV = 3 steps). It's reliable, but it isn't continuous.
 - **Picture trim (experimental):** brightens or darkens the output using colour-correction luma gain (the same control as
   Color → Gain → Y), so it keeps working while auto is on. It affects HDMI/ProRes, not BRAW. With continuous auto iris on, the CCU
   watches the iris after you move the trim and tells you whether the camera is cancelling it out.
