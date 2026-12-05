@@ -1,0 +1,40 @@
+# Builds BMD-CCU.exe on GitHub's Windows runners. Push to GitHub, then download it from
+# Actions > latest run > Artifacts. Tag a commit "v1.0.0" to also attach it to a Release.
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-build.txt
+      - run: python icon.py
+      - run: pyinstaller --noconfirm --clean bmd-ccu.spec
+      - name: Smoke test (headless, demo mode)
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\BMD-CCU.exe -ArgumentList "--no-tray","--mock","--port","18080" -PassThru
+          Start-Sleep 6
+          $r = Invoke-RestMethod http://localhost:18080/api/video/iso
+          Stop-Process $p.Id
+          if ($r.status -ne 200) { throw "smoke test failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BMD-CCU
+          path: dist/BMD-CCU.exe
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/BMD-CCU.exe

@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0e1013">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CCU">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="icon" href="/static/icon-192.png">
+<title>Camera CCU</title>
+<style>
+  :root{
+    --bg:#0e1013; --panel:#171a1f; --panel2:#222730; --panel3:#2b313b; --line:#2e343e; --text:#eef0f2;
+    --muted:#8f97a3; --accent:#f2a33a; --ok:#3fbf6f; --bad:#e5484d; --prev:#3fbf6f; --blue:#4c8dff;
+    --tap:56px; --r:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{touch-action:manipulation;overscroll-behavior:none}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;
+    padding-bottom:env(safe-area-inset-bottom)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  input,textarea,pre{user-select:text;-webkit-user-select:text}
+  button{touch-action:manipulation}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));
+    background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+  body.program header{box-shadow:inset 0 5px 0 var(--bad)}
+  body.preview header{box-shadow:inset 0 5px 0 var(--prev)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:170px;flex:1}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--bad);flex:none}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  #camName{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+  .muted{color:var(--muted);font-size:13px}
+  .pills{display:flex;gap:6px;flex-wrap:wrap}
+  .pill{padding:6px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);
+    font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pill.program{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+  .pill.preview{background:var(--prev);border-color:var(--prev);color:#062;font-weight:700}
+  .hbtn{min-width:var(--tap);height:var(--tap);border-radius:var(--r);background:var(--panel2);border:1px solid var(--line);
+    font-size:22px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 12px}
+  .hbtn.on{background:var(--accent);color:#1a1205;border-color:var(--accent)}
+  .rec{position:relative;overflow:hidden;min-width:120px;height:var(--tap);border:3px solid var(--bad);background:transparent;
+    color:var(--bad);font-weight:800;font-size:18px;border-radius:var(--r);cursor:pointer;letter-spacing:.06em}
+  .rec.on{background:var(--bad);color:#fff}
+  .rec.on::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);transform-origin:left;
+    transform:scaleX(var(--hold,0));transition:transform .05s linear}
+  .rec span{position:relative}
+  .rec.on .recdot{animation:pulse 1.2s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+
+  nav{display:flex;gap:4px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--bg);
+    position:sticky;top:var(--hdr,72px);z-index:4}
+  nav button{background:none;border:none;height:52px;padding:0 20px;color:var(--muted);cursor:pointer;
+    border-bottom:3px solid transparent;font-size:16px;font-weight:600}
+  nav button.active{color:var(--text);border-color:var(--accent)}
+  main{padding:12px;max-width:1500px;margin:0 auto}
+  .tab{display:none}.tab.active{display:block}
+
+  /* ---------- cards / tiles ---------- */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card h2{margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+    display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px}
+  .ccu{display:grid;gap:12px;grid-template-columns:minmax(250px,.9fr) 1fr 1fr;
+    grid-template-areas:"iris gain wb" "iris shutter lens" "iris nd nd"}
+  #card-iris{grid-area:iris}#card-gain{grid-area:gain}#card-wb{grid-area:wb}
+  #card-shutter{grid-area:shutter}#card-lens{grid-area:lens}#card-nd{grid-area:nd}
+  @media (max-width:1050px){.ccu{grid-template-columns:minmax(230px,.8fr) 1fr;
+    grid-template-areas:"iris gain" "iris shutter" "wb lens" "nd nd"}}
+  @media (max-width:640px){.ccu{grid-template-columns:1fr;grid-template-areas:"iris" "gain" "shutter" "wb" "lens" "nd"}
+    #camName{max-width:55vw} .rec{min-width:96px}}
+  .big{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.01em}
+  .badge{font-size:12px;font-weight:800;letter-spacing:.08em;background:var(--blue);color:#fff;border-radius:6px;padding:3px 8px}
+  .hidden{display:none!important}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+
+  /* buttons */
+  .btn{min-height:var(--tap);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:0 16px;
+    cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .06s}
+  .btn:active,.btn.pressed,.sbtn.pressed,.chip:active{transform:scale(.96);filter:brightness(1.25)}
+  .btn:disabled,.sbtn:disabled{opacity:.35}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1205}
+  .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.grow{flex:1}
+  .btn.sm{min-height:44px;padding:0 12px;font-size:14px}
+  .row{display:flex;gap:10px;align-items:center}
+  .row.wrap{flex-wrap:wrap}
+
+  /* stepper: [ − ][ value ▾ ][ + ] */
+  .stepper{display:grid;grid-template-columns:72px 1fr 72px;gap:8px;align-items:stretch}
+  .sbtn{height:84px;border-radius:var(--r);background:var(--panel3);border:1px solid var(--line);font-size:36px;font-weight:500;
+    cursor:pointer;line-height:1;transition:transform .06s}
+  .sval{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:4px;min-width:0;padding:4px}
+  .sval .big{font-size:44px}
+  .sval small{font-size:13px;color:var(--muted)}
+  .sval.static{cursor:default}
+
+  /* chips (pickers, presets) */
+  .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+  .chip{min-height:var(--tap);background:var(--panel2);border:1px solid var(--line);border-radius:12px;cursor:pointer;
+    font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;position:relative;transition:transform .06s}
+  .chip.sel{background:var(--accent);border-color:var(--accent);color:#1a1205}
+  .chip.native::after{content:"native";position:absolute;bottom:3px;left:0;right:0;font-size:10px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+  .chip.native{padding-bottom:10px}
+  .inactive{opacity:.4;pointer-events:none}
+
+  /* ---------- touch fader ---------- */
+  .fader{display:flex;gap:8px;align-items:stretch;touch-action:none}
+  .fader .fstep{flex:none;width:64px;min-height:var(--tap);border-radius:var(--r);background:var(--panel3);border:1px solid var(--line);
+    font-size:26px;cursor:pointer;line-height:1;transition:transform .06s;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:2px}
+  .fader .fstep small{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+  .fader .ftrack{position:relative;flex:1;min-height:var(--tap);border-radius:var(--r);background:var(--bg);border:1px solid var(--line);
+    overflow:hidden;cursor:ew-resize;touch-action:none}
+  .fader .ffill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(242,163,58,.25),rgba(242,163,58,.45))}
+  .fader .fthumb{position:absolute;top:6px;bottom:6px;width:6px;margin-left:-3px;border-radius:3px;background:var(--accent);
+    box-shadow:0 0 10px rgba(242,163,58,.6)}
+  .fader .flabel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;
+    font-variant-numeric:tabular-nums;font-size:17px;pointer-events:none;text-shadow:0 1px 3px #000}
+  .fader .fname{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;font-size:13px;color:var(--muted);
+    font-weight:700;letter-spacing:.06em;pointer-events:none}
+  .fader.dragging .ftrack{border-color:var(--accent)}
+  .fader.disabled{opacity:.45}
+  .fader.disabled .ftrack,.fader.disabled .fstep{pointer-events:none}
+  .fader.vertical{flex-direction:column;flex:1}
+  .fader.vertical .fstep{width:auto;height:72px}
+  .fader.vertical .ftrack{min-height:220px;cursor:ns-resize}
+  .fader.vertical .ffill{left:0;right:0;top:auto;bottom:0;background:linear-gradient(0deg,rgba(242,163,58,.2),rgba(242,163,58,.5))}
+  .fader.vertical .fthumb{left:8px;right:8px;top:auto;bottom:auto;width:auto;height:8px;margin:0 0 -4px 0;border-radius:4px}
+  .fader.vertical .flabel{font-size:20px}
+  .fader.r .ffill{background:linear-gradient(90deg,rgba(255,93,93,.25),rgba(255,93,93,.5))}.fader.r .fthumb{background:#ff5d5d;box-shadow:none}
+  .fader.g .ffill{background:linear-gradient(90deg,rgba(71,209,108,.2),rgba(71,209,108,.45))}.fader.g .fthumb{background:#47d16c;box-shadow:none}
+  .fader.b .ffill{background:linear-gradient(90deg,rgba(76,141,255,.25),rgba(76,141,255,.5))}.fader.b .fthumb{background:#4c8dff;box-shadow:none}
+  .fader.y .ffill{background:linear-gradient(90deg,rgba(220,224,230,.15),rgba(220,224,230,.35))}.fader.y .fthumb{background:#dfe3e8;box-shadow:none}
+
+  /* iris card */
+  #card-iris .big{font-size:64px}
+  .irishead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .autorow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .autorow .btn{min-height:68px;font-size:17px;flex-direction:column;gap:2px}
+  .autorow .btn small{font-size:12px;font-weight:600;opacity:.8}
+  #aeToggle.on{background:var(--blue);border-color:var(--blue);color:#fff}
+
+  /* ---------- sheets (bottom pickers) ---------- */
+  .sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .15s}
+  .sheetbg.open{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:86vh;overflow:auto;background:var(--panel);
+    border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));
+    transform:translateY(105%);transition:transform .2s ease,visibility 0s .2s;visibility:hidden;max-width:900px;margin:0 auto;overscroll-behavior:contain}
+  .sheet.open{transform:none;visibility:visible;transition:transform .2s ease}
+  .sheet .grab{width:48px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+  .sheet h3{margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+  .sheet .sec{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin:18px 0 8px}
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+  .seg .chip{font-size:15px}
+
+  /* ---------- lock ---------- */
+  #lockOverlay{position:fixed;inset:0;z-index:4;display:none;background:repeating-linear-gradient(45deg,rgba(0,0,0,.18) 0 14px,rgba(0,0,0,.28) 14px 28px)}
+  body.locked #lockOverlay{display:block}
+  body.locked header > :not(#lockBtn):not(.brand):not(.pills){pointer-events:none;opacity:.5}
+  #lockBtn{position:relative;overflow:hidden}
+  #lockBtn::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.3);transform-origin:left;transform:scaleX(var(--hold,0))}
+
+  /* ---------- color + advanced ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+  .explorer{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:900px){.explorer{grid-template-columns:1fr}}
+  textarea,input[type=text],input[type=password],select{background:var(--bg);border:1px solid var(--line);border-radius:12px;
+    padding:12px;font-size:16px;min-height:var(--tap)}
+  textarea{width:100%;min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+  pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0;
+    font-size:13px;overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word}
+  #log{max-height:260px}
+  #exQuick .chip{font-size:13px;font-weight:500;padding:0 10px}
+  #exQuick{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+
+  #toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bad);color:#fff;
+    padding:14px 20px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;z-index:60;font-weight:600}
+  #toast.info{background:var(--panel3)}
+  #toast.show{opacity:1}
+
+  #settings{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+  #settings.open{display:flex}
+  #settings .card{width:min(480px,100%)}
+  #settings .field{display:flex;flex-direction:column;gap:6px}
+  #settings .field span{font-size:14px;color:var(--muted)}
+  #settings .check{display:flex;gap:12px;align-items:center;min-height:var(--tap)}
+  #settings .check input{width:28px;height:28px;accent-color:var(--accent)}
+  #settings .card{max-height:calc(100vh - 24px);overflow:auto}
+  #scanBtn{min-height:64px;font-size:17px}
+  #scanBtn .spin{display:none;width:20px;height:20px;border:3px solid rgba(26,18,5,.3);border-top-color:#1a1205;border-radius:50%;animation:spin .8s linear infinite}
+  #scanBtn.busy .spin{display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .found{display:flex;flex-direction:column;gap:8px}
+  .camhit{display:flex;align-items:center;gap:12px;text-align:left;min-height:72px;padding:10px 14px;border-radius:var(--r);
+    background:var(--panel2);border:1px solid var(--line);cursor:pointer;width:100%}
+  .camhit:active{transform:scale(.98);filter:brightness(1.2)}
+  .camhit.current{border-color:var(--ok)}
+  .camhit .ico{font-size:28px}
+  .camhit b{display:block;font-size:16px}
+  .camhit span{font-size:13px;color:var(--muted)}
+  .camhit .go{margin-left:auto;font-weight:700;color:var(--accent);white-space:nowrap}
+  .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="brand">
+    <span id="dot" class="dot"></span>
+    <div style="min-width:0"><div id="camName">Camera</div><div id="connInfo" class="muted">connecting…</div></div>
+  </div>
+  <div class="pills">
+    <span id="tally" class="pill">TALLY —</span>
+    <span id="fmt" class="pill">—</span>
+    <span id="batt" class="pill">PWR —</span>
+  </div>
+  <button id="lockBtn" class="hbtn" title="Lock panel (tap) / unlock (hold)">🔓</button>
+  <button id="fsBtn" class="hbtn" title="Full screen">⛶</button>
+  <button id="gearBtn" class="hbtn" title="Settings">⚙</button>
+  <button id="recBtn" class="rec"><span><span class="recdot">●</span> <span id="recTxt">REC</span></span></button>
+</header>
+
+<nav>
+  <button data-tab="ccu" class="active">CCU</button>
+  <button data-tab="color">Color</button>
+  <button data-tab="advanced">Advanced</button>
+</nav>
+
+<main>
+<!-- ======================= CCU ======================= -->
+<section id="tab-ccu" class="tab active">
+ <div class="ccu">
+  <div class="card" id="card-iris">
+    <h2>Iris <span class="badge hidden" id="irisAuto">AUTO</span><span class="muted" id="irisNote"></span></h2>
+    <div class="irishead"><span class="big" id="irisVal">f/—</span></div>
+    <input type="range" id="iris" min="0" max="1" step="0.001" data-vertical data-invert
+           data-plus="▲<small>OPEN ⅓</small>" data-minus="▼<small>CLOSE ⅓</small>">
+    <div class="autorow">
+      <button class="btn" id="aeToggle">AUTO<small id="aeToggleSub">off</small></button>
+      <button class="btn" id="aeOnce">ONE-SHOT<small id="aeOnceSub">EV 0</small></button>
+    </div>
+    <button class="btn sm" id="aeMore">Auto exposure options…</button>
+  </div>
+
+  <div class="card" id="card-gain">
+    <h2>Gain / ISO <span class="muted" id="gainVal"></span></h2>
+    <div class="stepper">
+      <button class="sbtn" id="isoDown" aria-label="Lower ISO">−</button>
+      <button class="sval" id="isoPick"><span class="big" id="isoVal">—</span><small>ISO ▾</small></button>
+      <button class="sbtn" id="isoUp" aria-label="Higher ISO">+</button>
+    </div>
+    <div class="chips" id="isoQuick"></div>
+  </div>
+
+  <div class="card" id="card-shutter">
+    <h2>Shutter <span class="badge hidden" id="shutAuto">AUTO</span></h2>
+    <div class="stepper" id="shutStepper">
+      <button class="sbtn" id="shutDown" aria-label="Previous shutter">−</button>
+      <button class="sval" id="shutPick"><span class="big" id="shutVal">—</span><small id="shutUnit">▾</small></button>
+      <button class="sbtn" id="shutUp" aria-label="Next shutter">+</button>
+    </div>
+  </div>
+
+  <div class="card" id="card-wb">
+    <h2>White balance</h2>
+    <div class="stepper">
+      <button class="sbtn" id="wbDown" aria-label="Warmer">−</button>
+      <div class="sval static"><span class="big" id="wbVal">—</span><small>KELVIN</small></div>
+      <button class="sbtn" id="wbUp" aria-label="Cooler">+</button>
+    </div>
+    <div class="chips" id="wbChips" style="grid-template-columns:repeat(4,1fr)"></div>
+    <button class="btn primary" id="awb" style="min-height:60px">AUTO WHITE BALANCE</button>
+    <input type="range" id="tint" min="-50" max="50" step="1" data-name="TINT">
+  </div>
+
+  <div class="card" id="card-lens">
+    <h2>Lens</h2>
+    <input type="range" id="focus" min="0" max="1" step="0.001" data-name="FOCUS">
+    <div id="zoomRow"><input type="range" id="zoom" min="0" max="1" step="0.001" data-name="ZOOM"></div>
+    <button class="btn primary" id="af" style="min-height:64px">AUTO FOCUS</button>
+  </div>
+
+  <div class="card" id="card-nd">
+    <h2>ND filter <span class="muted" id="ndVal"></span></h2>
+    <div class="chips" id="ndChips"></div>
+  </div>
+ </div>
+</section>
+
+<!-- ======================= COLOR ======================= -->
+<section id="tab-color" class="tab">
+  <div class="grid" id="ccGrid"></div>
+  <div class="row wrap" style="margin-top:14px">
+    <button class="btn" id="ccResetAll">Reset all colour correction</button>
+    <span class="muted">Drag a bar to adjust (slide your finger away from it for fine control). Double-tap to reset.</span>
+  </div>
+</section>
+
+<!-- ======================= ADVANCED ======================= -->
+<section id="tab-advanced" class="tab">
+  <div class="explorer">
+    <div class="card">
+      <h2>API explorer</h2>
+      <div class="row">
+        <select id="exMethod"><option>GET</option><option>PUT</option><option>POST</option><option>DELETE</option></select>
+        <input type="text" id="exPath" list="paths" placeholder="/video/iso" style="flex:1;min-width:0" autocapitalize="off" autocorrect="off">
+        <button class="btn primary" id="exSend">Send</button>
+      </div>
+      <datalist id="paths"></datalist>
+      <textarea id="exBody" placeholder='JSON body for PUT/POST, e.g. {"iso": 800}' autocapitalize="off" autocorrect="off"></textarea>
+      <div class="chips" id="exQuick"></div>
+      <h2>Response</h2>
+      <pre id="exOut">—</pre>
+      <p class="hint">Paths are relative to <code>/control/api/v1</code>. The camera's own docs are at
+        <code>http://&lt;camera&gt;/control/documentation.html</code>.</p>
+    </div>
+    <div class="card">
+      <h2>Live state <button class="btn sm" id="copyState">Copy</button></h2>
+      <pre id="stateView">{}</pre>
+      <h2>Event log</h2>
+      <pre id="log"></pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ======================= SHEETS ======================= -->
+<div class="sheetbg" id="sheetbg"></div>
+<div class="sheet" id="sheet-iso">
+  <div class="grab"></div>
+  <h3>ISO <button class="btn sm" data-close>Done</button></h3>
+  <div class="chips" id="isoChips" style="margin-top:12px"></div>
+  <div id="gainBox"><div class="sec">Gain (dB)</div><div class="chips" id="gainChips"></div></div>
+</div>
+<div class="sheet" id="sheet-shutter">
+  <div class="grab"></div>
+  <h3>Shutter <button class="btn sm" data-close>Done</button></h3>
+  <div class="seg" style="margin-top:12px">
+    <button class="chip" id="shutAngleMode">Angle</button><button class="chip" id="shutSpeedMode">Speed</button>
+  </div>
+  <div class="chips" id="shutChips" style="margin-top:12px"></div>
+</div>
+<div class="sheet" id="sheet-ae">
+  <div class="grab"></div>
+  <h3>Auto exposure <button class="btn sm" data-close>Done</button></h3>
+  <div class="sec">Auto controls</div>
+  <div class="chips" id="aeTypes" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))"></div>
+  <div class="sec">One-shot EV (applied after each One-shot · + is brighter)</div>
+  <input type="range" id="aeEv" min="-2" max="2" step="0.3333333" value="0" data-name="EV">
+  <div class="sec">Picture trim <span class="badge" style="background:var(--accent);color:#1a1205">EXPERIMENTAL</span></div>
+  <input type="range" id="aeTrim" min="-2" max="2" step="0.3333333" value="0" data-name="TRIM">
+  <p class="hint" id="aeTrimHint" style="margin-top:8px">≈ stops of picture brightness via luma gain (HDMI/ProRes only, not BRAW). Works with continuous auto if the camera doesn't cancel it. Double-tap to reset.</p>
+  <p class="hint" style="margin-top:12px">The camera has no auto ISO/gain – auto exposure drives iris and/or shutter.</p>
+</div>
+
+<div id="lockOverlay"></div>
+<div id="toast"></div>
+<div id="settings">
+  <div class="card">
+    <h2>Camera connection</h2>
+    <button class="btn primary" id="scanBtn"><span class="spin"></span><span id="scanTxt">🔍 Find cameras on the network</span></button>
+    <div class="found" id="scanResults"></div>
+    <p class="hint hidden" id="scanInfo"></p>
+    <div class="or">or enter it yourself</div>
+    <label class="field"><span>Camera IP or hostname</span>
+      <input type="text" id="setCamera" placeholder="192.168.1.50 or Pocket-Cinema-Camera-4K.local" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+    <label class="field"><span>Login user (only if login is enabled in Camera Setup)</span>
+      <input type="text" id="setUser" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+    <label class="field"><span>Password</span>
+      <input type="password" id="setPass" autocomplete="new-password" placeholder=""></label>
+    <label class="check"><input type="checkbox" id="setHttps"> Use HTTPS</label>
+    <label class="check"><input type="checkbox" id="setMock"> Demo mode (simulated camera, no hardware)</label>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" id="setCancel">Cancel</button>
+      <button class="btn primary" id="setSave">Save &amp; connect</button>
+    </div>
+    <p class="hint" id="setHint"></p>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = {};     // live properties, keyed by API path
+const meta = {};      // static info (supported lists, ranges), keyed by API path
+let connected = false;
+
+/* ---------- API helpers ---------- */
+async function api(method, path, body) {
+  const opt = {method, headers: {'Content-Type': 'application/json'}};
+  if (body !== undefined) opt.body = JSON.stringify(body);
+  try { return await (await fetch('/api' + path, opt)).json(); }
+  catch (e) { return {status: 0, data: {error: String(e)}}; }
+}
+async function put(path, body) {
+  const r = await api('PUT', path, body);
+  if (r.status >= 300 || r.status === 0) toast(`${path}: ${r.status} ${JSON.stringify(r.data ?? '')}`);
+  return r;
+}
+let toastTimer;
+function toast(msg, info) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('info', !!info); t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (v, d = 2) => (v === undefined || v === null || isNaN(v)) ? '—' : (+v).toFixed(d);
+const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** Update local state immediately so rapid taps step from the new value. */
+function optimistic(path, patch) { state[path] = {...(state[path] || {}), ...patch}; render(path); }
+
+/* ---------- sliders: throttle while dragging, ignore camera echoes during drag ---------- */
+function bindSlider(el, send, resetValue) {
+  let last = 0, timer = null;
+  const fire = () => { last = Date.now(); send(+el.value); };
+  el.addEventListener('input', () => {
+    clearTimeout(timer);
+    if (Date.now() - last > 70) fire(); else timer = setTimeout(fire, 70);
+  });
+  el.addEventListener('change', () => { clearTimeout(timer); fire(); });
+  if (resetValue !== undefined)
+    el.addEventListener('dblclick', () => { el.value = resetValue; fire(); buzz(20); });
+}
+function setSlider(el, v) { if (!el.dataset.drag && v !== undefined && v !== null) el.value = v; }
+
+/* ---------- press-and-hold auto-repeat ---------- */
+function holdRepeat(btn, fn) {
+  let t1, t2, n = 0;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); btn.classList.remove('pressed'); };
+  btn.addEventListener('pointerdown', e => {
+    if (btn.disabled || e.button > 0) return;
+    e.preventDefault(); btn.setPointerCapture?.(e.pointerId);
+    btn.classList.add('pressed'); n = 0; fn(0); buzz();
+    t1 = setTimeout(() => { t2 = setInterval(() => fn(++n), 110); }, 420);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, stop));
+  btn.addEventListener('click', e => { if (e.detail === 0) fn(0); });   // keyboard Enter/Space
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+/* press-and-hold to confirm (REC stop, unlock) */
+function holdToConfirm(btn, ms, onDone, onShort) {
+  let raf, start, done;
+  const reset = () => { cancelAnimationFrame(raf); btn.style.setProperty('--hold', 0); };
+  btn.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    e.preventDefault(); btn.setPointerCapture?.(e.pointerId); start = performance.now(); done = false;
+    const tick = t => {
+      const p = Math.min(1, (t - start) / ms); btn.style.setProperty('--hold', p);
+      if (p >= 1) { done = true; reset(); buzz(40); onDone(); } else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  });
+  btn.addEventListener('pointerup', () => { if (!done) { reset(); onShort?.(); } });
+  btn.addEventListener('pointercancel', reset);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+/* ---------- touch fader: wraps an <input type=range>, which stays the source of truth ----------
+   Drag anywhere on the bar (relative – it never jumps to your finger). Slide your finger away
+   from the bar while dragging for fine control. −/+ buttons step (hold to repeat). Double-tap resets. */
+const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+const disabledDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'disabled');
+function enhanceRange(inp, opts = {}) {
+  const vertical = 'vertical' in inp.dataset, invert = 'invert' in inp.dataset;
+  const wrap = document.createElement('div');
+  wrap.className = 'fader' + (vertical ? ' vertical' : '') + (inp.className ? ' ' + inp.className : '');
+  const minus = `<button class="fstep" data-d="-1" aria-label="decrease">${inp.dataset.minus || '−'}</button>`;
+  const plus = `<button class="fstep" data-d="1" aria-label="increase">${inp.dataset.plus || '+'}</button>`;
+  const track = `<div class="ftrack"><div class="ffill"></div><div class="fthumb"></div>
+    ${inp.dataset.name ? `<span class="fname">${inp.dataset.name}</span>` : ''}<span class="flabel"></span></div>`;
+  wrap.innerHTML = vertical ? plus + track + minus : minus + track + plus;
+  inp.after(wrap); inp.hidden = true;
+  const tr = wrap.querySelector('.ftrack'), fill = wrap.querySelector('.ffill'),
+        thumb = wrap.querySelector('.fthumb'), label = wrap.querySelector('.flabel');
+  const lo = () => +inp.min, hi = () => +inp.max;
+  // "position" 0..1 along the fader in its visual direction (up / right = 1)
+  const posOf = v => { const p = (v - lo()) / ((hi() - lo()) || 1); return invert ? 1 - p : p; };
+  const valOf = p => lo() + (invert ? 1 - p : p) * (hi() - lo());
+  function sync() {
+    const v = +valueDesc.get.call(inp), p = clamp(posOf(v), 0, 1) * 100;
+    if (vertical) { fill.style.height = p + '%'; thumb.style.bottom = p + '%'; }
+    else { fill.style.width = p + '%'; thumb.style.left = p + '%'; }
+    const dis = disabledDesc.get.call(inp);
+    wrap.classList.toggle('disabled', dis);
+    label.innerHTML = dis && opts.disabledLabel ? opts.disabledLabel : (opts.format ? opts.format(v) : '');
+  }
+  Object.defineProperty(inp, 'value', {configurable: true, get() { return valueDesc.get.call(this); },
+    set(v) { valueDesc.set.call(this, v); sync(); }});
+  Object.defineProperty(inp, 'disabled', {configurable: true, get() { return disabledDesc.get.call(this); },
+    set(v) { disabledDesc.set.call(this, v); sync(); }});
+  const emit = type => inp.dispatchEvent(new Event(type, {bubbles: true}));
+
+  // dragging
+  let drag = null, lastTap = 0;
+  tr.addEventListener('pointerdown', e => {
+    if (inp.disabled || e.button > 0) return;
+    e.preventDefault(); tr.setPointerCapture(e.pointerId);
+    const r = tr.getBoundingClientRect();
+    drag = {id: e.pointerId, last: vertical ? e.clientY : e.clientX, moved: 0, t: Date.now(),
+            pos: posOf(+inp.value), rect: r};
+    inp.dataset.drag = '1'; wrap.classList.add('dragging');
+  });
+  tr.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const r = drag.rect, len = vertical ? r.height : r.width;
+    const cur = vertical ? e.clientY : e.clientX;
+    const away = vertical ? Math.max(0, Math.abs(e.clientX - (r.left + r.width / 2)) - r.width / 2)
+                          : Math.max(0, Math.abs(e.clientY - (r.top + r.height / 2)) - r.height / 2);
+    const sens = away > 140 ? 0.1 : away > 50 ? 0.3 : 1;            // finger away from the bar = finer
+    const d = (vertical ? drag.last - cur : cur - drag.last) / len * sens;
+    drag.moved += Math.abs(cur - drag.last); drag.last = cur;
+    drag.pos = clamp(drag.pos + d, 0, 1);
+    const before = inp.value;
+    valueDesc.set.call(inp, valOf(drag.pos)); sync();
+    if (inp.value !== before) emit('input');
+  });
+  const end = e => {
+    if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+    const tap = drag.moved < 6 && Date.now() - drag.t < 300;
+    drag = null; wrap.classList.remove('dragging');
+    if (tap) {
+      if (Date.now() - lastTap < 350) { emit('dblclick'); lastTap = 0; } else lastTap = Date.now();
+    } else emit('change');
+    setTimeout(() => delete inp.dataset.drag, 250);    // ignore camera echoes for a moment
+  };
+  tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
+  tr.addEventListener('dblclick', () => emit('dblclick'));                // mouse
+
+  // step buttons
+  wrap.querySelectorAll('.fstep').forEach(b => holdRepeat(b, n => {
+    if (inp.disabled) return;
+    const dir = +b.dataset.d;                      // +1 = towards the top / right of the fader
+    if (opts.onStep) { opts.onStep(dir, n); return; }
+    const step = opts.step ?? (+inp.step || (hi() - lo()) / 100);
+    const mult = n > 12 ? 4 : 1;
+    const v = clamp(+inp.value + (invert ? -dir : dir) * step * mult, lo(), hi());
+    valueDesc.set.call(inp, v); sync(); emit('input'); emit('change');
+  }));
+  sync();
+  return wrap;
+}
+
+/* ---------- chips & sheets ---------- */
+function chips(box, values, label, current, onPick, cls) {
+  box.innerHTML = '';
+  for (const v of values) {
+    const c = document.createElement('button');
+    c.className = 'chip' + (v === current ? ' sel' : '') + (cls ? ' ' + (cls(v) || '') : '');
+    c.textContent = label(v); c.dataset.v = JSON.stringify(v);
+    c.onclick = () => { buzz(); onPick(v); };
+    box.appendChild(c);
+  }
+}
+function markChip(box, current) {
+  box.querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', c.dataset.v === JSON.stringify(current)));
+}
+let openSheetEl = null;
+function openSheet(id) {
+  closeSheet(); openSheetEl = $('#' + id);
+  openSheetEl.classList.add('open'); $('#sheetbg').classList.add('open');
+}
+function closeSheet() {
+  if (openSheetEl) openSheetEl.classList.remove('open');
+  $('#sheetbg').classList.remove('open'); openSheetEl = null;
+}
+$('#sheetbg').addEventListener('click', closeSheet);
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+// swipe a sheet down to close it
+document.querySelectorAll('.sheet').forEach(sh => {
+  let y0 = null;
+  sh.addEventListener('touchstart', e => { y0 = sh.scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
+  sh.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (dy > 0 && !e.target.closest('.fader')) sh.style.transform = `translateY(${dy}px)`;
+  }, {passive: true});
+  sh.addEventListener('touchend', e => {
+    if (y0 === null) return;
+    const dy = (e.changedTouches[0]?.clientY ?? y0) - y0; sh.style.transform = ''; y0 = null;
+    if (dy > 90 && !e.target.closest('.fader')) closeSheet();
+  });
+});
+
+/* ---------- Iris ---------- */
+const irisEl = $('#iris');
+const irisAutoMsg = () => toast('Iris is on auto – tap AUTO to switch it off first');
+function evText(v) {
+  const n = Math.round(v * 3); if (!n) return '0';
+  const sign = n > 0 ? '+' : '−', a = Math.abs(n), whole = Math.floor(a / 3), rem = a % 3;
+  return sign + (whole || '') + (rem === 1 ? '⅓' : rem === 2 ? '⅔' : '');
+}
+function irisRange() {
+  const d = meta['/lens/iris/description']?.apertureStop || {};
+  return [d.min ?? 0.7, d.max ?? 64];
+}
+/* f-number maths: one stop = ×√2 in f-number. stops > 0 closes down (darker). */
+async function irisByStops(stops) {
+  const f = state['/lens/iris']?.apertureStop;
+  if (!f) { toast('Iris position unknown'); return null; }
+  const [mn, mx] = irisRange();
+  const target = +clamp(f * Math.pow(2, stops / 2), mn, mx).toFixed(2);
+  optimistic('/lens/iris', {apertureStop: target});
+  return put('/lens/iris', {apertureStop: target});
+}
+enhanceRange(irisEl, {
+  disabledLabel: 'AUTO',
+  onStep: dir => {
+    if (state['/lens/iris']?.continuousApertureAutoExposure) return irisAutoMsg();
+    irisByStops(-dir / 3);                         // top button = open
+  },
+});
+bindSlider(irisEl, v => put('/lens/iris', {normalised: v}));
+function nudgeIris(d) {
+  if (state['/lens/iris']?.continuousApertureAutoExposure) return irisAutoMsg();
+  const n = state['/lens/iris']?.normalised ?? +irisEl.value;
+  const v = clamp(n + d, 0, 1); irisEl.value = v; put('/lens/iris', {normalised: v});
+}
+
+/* ---------- Auto exposure (camera drives iris and/or shutter; there is no auto ISO/gain) ---------- */
+const AE_TYPES = [['Iris', 'Iris only'], ['Shutter', 'Shutter only'],
+                  ['Iris,Shutter', 'Iris, then shutter'], ['Shutter,Iris', 'Shutter, then iris']];
+let aeTypeSel = 'Iris';
+try { aeTypeSel = localStorage.getItem('ccu.aeType') || 'Iris'; } catch {}
+function fillAeTypes(current) {
+  if (current) aeTypeSel = current;
+  const opts = [...AE_TYPES];
+  if (aeTypeSel && !opts.some(o => o[0] === aeTypeSel)) opts.push([aeTypeSel, aeTypeSel]);   // whatever the camera reports
+  const labels = Object.fromEntries(opts);
+  chips($('#aeTypes'), opts.map(o => o[0]), v => labels[v], aeTypeSel, v => {
+    aeTypeSel = v; markChip($('#aeTypes'), v); try { localStorage.setItem('ccu.aeType', v); } catch {}
+    updateAeButtons();
+    if (state['/video/autoExposure']?.mode === 'Continuous') setAE('Continuous');
+  });
+}
+fillAeTypes();
+const aeType = () => aeTypeSel || 'Iris';
+async function setAE(mode) {
+  const r = await put('/video/autoExposure', {mode, type: aeType()});
+  if (r.status === 400) toast(`Camera refused auto exposure "${aeType()}". Check Advanced → GET /video/autoExposure.`);
+}
+function toggleAE() { buzz(); setAE(state['/video/autoExposure']?.mode === 'Continuous' ? 'Off' : 'Continuous'); }
+$('#aeToggle').onclick = toggleAE;
+$('#aeMore').onclick = () => openSheet('sheet-ae');
+function updateAeButtons() {
+  const on = state['/video/autoExposure']?.mode === 'Continuous';
+  const label = (AE_TYPES.find(t => t[0] === aeType()) || [, aeType()])[1];
+  $('#aeToggle').classList.toggle('on', on);
+  $('#aeToggleSub').textContent = on ? 'on · ' + label.toLowerCase() : 'off';
+  $('#aeOnceSub').textContent = 'EV ' + evText(+$('#aeEv').value);
+}
+
+/* One-shot, wait for the camera to settle, then offset the iris by the EV trim. */
+let oneShotBusy = false;
+async function oneShotWithEv() {
+  if (oneShotBusy) return;
+  buzz(); oneShotBusy = true; const btn = $('#aeOnce'); btn.disabled = true; $('#aeOnceSub').textContent = 'exposing…';
+  try {
+    const r = await put('/video/autoExposure', {mode: 'OneShot', type: aeType()});
+    if (r.status >= 300) { if (r.status === 400) toast(`Camera refused one-shot "${aeType()}"`); return; }
+    const ev = Math.round(+$('#aeEv').value * 3) / 3;
+    if (!ev) return;
+    if (!aeType().includes('Iris')) { toast('EV trim moves the iris – choose auto controls that include Iris'); return; }
+    let last = null, f = null;                          // wait until the iris stops moving, up to ~4 s
+    await sleep(500);
+    for (let i = 0; i < 14; i++) {
+      const g = await api('GET', '/lens/iris');
+      f = g.data?.apertureStop;
+      if (g.status === 200 && f && f === last && !g.data.continuousApertureAutoExposure) break;
+      last = f; await sleep(250);
+    }
+    if (!f) { toast('Could not read iris after one-shot'); return; }
+    state['/lens/iris'] = {...(state['/lens/iris'] || {}), apertureStop: f};
+    for (let tries = 0; tries < 4; tries++) {          // camera may still hold the iris for a moment (403)
+      const res = await irisByStops(-ev);
+      if (!res || res.status !== 403) break;
+      await sleep(400);
+    }
+  } finally { oneShotBusy = false; btn.disabled = false; updateAeButtons(); }
+}
+$('#aeOnce').onclick = oneShotWithEv;
+
+const aeEv = $('#aeEv');
+enhanceRange(aeEv, {format: v => evText(v) + ' EV', step: 1 / 3});
+aeEv.addEventListener('input', updateAeButtons);
+aeEv.addEventListener('change', () => { try { localStorage.setItem('ccu.aeEv', aeEv.value); } catch {} });
+aeEv.addEventListener('dblclick', () => { aeEv.value = 0; updateAeButtons(); try { localStorage.setItem('ccu.aeEv', 0); } catch {} });
+try { const saved = localStorage.getItem('ccu.aeEv'); if (saved !== null) aeEv.value = saved; } catch {}
+
+/* Picture trim: master (luma) gain in colour correction. Video gamma ≈ 0.45, so 1 stop ≈ ×2^0.45 in code values. */
+const TRIM_GAMMA = 0.45;
+const trimEl = $('#aeTrim');
+const trimToGain = ev => +Math.pow(2, ev * TRIM_GAMMA).toFixed(4);
+const gainToTrim = g => g > 0 ? Math.log2(g) / TRIM_GAMMA : 0;
+let trimCheck = null;
+enhanceRange(trimEl, {format: v => evText(v) + ' stop', step: 1 / 3});
+function sendTrim(ev) {
+  ev = Math.round(ev * 3) / 3;
+  const cur = {red: 1, green: 1, blue: 1, luma: 1, ...(state['/colorCorrection/gain'] || {})};
+  cur.luma = trimToGain(ev); state['/colorCorrection/gain'] = cur;
+  put('/colorCorrection/gain', cur);
+}
+bindSlider(trimEl, sendTrim, 0);
+/* Does continuous auto exposure fight the trim? Watch the iris after each change. */
+trimEl.addEventListener('change', () => {
+  const ae = state['/video/autoExposure'] || {};
+  if (ae.mode !== 'Continuous' || !(ae.type || '').includes('Iris')) return;
+  const f0 = state['/lens/iris']?.apertureStop, before = trimCheck ?? 0, after = +trimEl.value;
+  trimCheck = after;
+  if (!f0 || Math.abs(after - before) < 0.3) return;
+  const hint = $('#aeTrimHint');
+  hint.textContent = 'Checking whether auto exposure compensates…';
+  setTimeout(() => {
+    const f1 = state['/lens/iris']?.apertureStop;
+    const moved = f1 ? 2 * Math.log2(f1 / f0) : 0;            // + = closed down
+    const fights = Math.sign(moved) === Math.sign(after - before) && Math.abs(moved) > 0.2;
+    hint.innerHTML = fights
+      ? `<b style="color:var(--bad)">Auto exposure is cancelling the trim</b> (iris ${moved > 0 ? 'closed' : 'opened'} ${evText(Math.abs(moved)).slice(1)} stop to undo it). This camera meters after colour correction, so use One-shot EV instead.`
+      : `<b style="color:var(--ok)">Trim holds with auto on</b> – the iris didn't compensate. Picture trim works on this camera.`;
+  }, 3000);
+});
+
+/* ---------- ISO / gain ---------- */
+function isoList() { return meta['/video/supportedISOs']?.supportedISOs || []; }
+function nativeIsos() {
+  const name = (state['/system/product']?.productName || '') + (state['/system/product']?.deviceName || '');
+  return /pocket/i.test(name) ? [400, 3200] : [];            // Pocket 4K / 6K dual native ISO
+}
+function setIso(iso) { optimistic('/video/iso', {iso}); put('/video/iso', {iso}); }
+function stepIso(dir) {
+  const list = isoList(); if (!list.length) return;
+  const cur = state['/video/iso']?.iso;
+  let i = list.indexOf(cur);
+  if (i < 0) i = Math.max(0, list.findIndex(x => x >= cur));
+  const next = list[clamp(i + dir, 0, list.length - 1)];
+  if (next !== cur) setIso(next);
+}
+holdRepeat($('#isoUp'), () => stepIso(1));
+holdRepeat($('#isoDown'), () => stepIso(-1));
+$('#isoPick').onclick = () => { buzz(); openSheet('sheet-iso'); };
+
+/* ---------- Shutter ---------- */
+let shutterMode = 'angle';
+function shutterList() {
+  const s = meta['/video/supportedShutters'] || {};
+  return shutterMode === 'angle' ? (s.shutterAngles || []) : (s.shutterSpeeds || []);
+}
+function setShutter(v) {
+  const body = shutterMode === 'angle' ? {shutterAngle: v} : {shutterSpeed: v};
+  state['/video/shutter'] = {...body, continuousShutterAutoExposure: state['/video/shutter']?.continuousShutterAutoExposure};
+  render('/video/shutter'); put('/video/shutter', body);
+}
+function stepShutter(dir) {
+  if (state['/video/shutter']?.continuousShutterAutoExposure) return toast('Shutter is on auto');
+  const list = shutterList(); if (!list.length) return;
+  const cur = state['/video/shutter'] || {};
+  const v = shutterMode === 'angle' ? cur.shutterAngle : cur.shutterSpeed;
+  let i = list.indexOf(v);
+  if (i < 0) i = Math.max(0, list.findIndex(x => x >= v));
+  const next = list[clamp(i + dir, 0, list.length - 1)];
+  if (next !== v) setShutter(next);
+}
+function buildShutter() {
+  const cur = state['/video/shutter'] || {};
+  $('#shutAngleMode').classList.toggle('sel', shutterMode === 'angle');
+  $('#shutSpeedMode').classList.toggle('sel', shutterMode === 'speed');
+  if (shutterMode === 'angle')
+    chips($('#shutChips'), shutterList(), v => (v / 100) + '°', cur.shutterAngle, v => { setShutter(v); closeSheet(); });
+  else
+    chips($('#shutChips'), shutterList(), v => '1/' + v, cur.shutterSpeed, v => { setShutter(v); closeSheet(); });
+}
+holdRepeat($('#shutUp'), () => stepShutter(1));
+holdRepeat($('#shutDown'), () => stepShutter(-1));
+$('#shutPick').onclick = () => {
+  if (state['/video/shutter']?.continuousShutterAutoExposure) return toast('Shutter is on auto');
+  buzz(); buildShutter(); openSheet('sheet-shutter');
+};
+$('#shutAngleMode').onclick = () => { shutterMode = 'angle'; buildShutter(); };
+$('#shutSpeedMode').onclick = () => { shutterMode = 'speed'; buildShutter(); };
+
+/* ---------- White balance ---------- */
+function wbRange() { const d = meta['/video/whiteBalance/description']?.whiteBalance || {}; return [d.min ?? 2500, d.max ?? 10000]; }
+function stepWb(dir, n) {
+  const [mn, mx] = wbRange();
+  const cur = state['/video/whiteBalance']?.whiteBalance ?? 5600;
+  const step = n > 12 ? 500 : n > 4 ? 200 : 100;
+  const v = clamp(Math.round((cur + dir * step) / 50) * 50, mn, mx);
+  if (v === cur) return;
+  optimistic('/video/whiteBalance', {whiteBalance: v}); put('/video/whiteBalance', {whiteBalance: v});
+}
+holdRepeat($('#wbUp'), n => stepWb(1, n));
+holdRepeat($('#wbDown'), n => stepWb(-1, n));
+const WB_PRESETS = [3200, 4300, 5600, 6500];
+chips($('#wbChips'), WB_PRESETS, v => v + 'K', null, v => {
+  optimistic('/video/whiteBalance', {whiteBalance: v}); put('/video/whiteBalance', {whiteBalance: v});
+});
+$('#awb').onclick = () => { buzz(); put('/video/whiteBalance/doAuto'); toast('Auto white balance…', true); };
+const tintEl = $('#tint');
+enhanceRange(tintEl, {format: v => (v > 0 ? '+' : '') + v, step: 1});
+bindSlider(tintEl, v => put('/video/whiteBalanceTint', {whiteBalanceTint: v}), 0);
+
+/* ---------- Lens ---------- */
+enhanceRange($('#focus'), {format: v => fmt(v, 3), step: 0.005});
+bindSlider($('#focus'), v => put('/lens/focus', {normalised: v}));
+enhanceRange($('#zoom'), {format: v => state['/lens/zoom']?.focalLength ? state['/lens/zoom'].focalLength + 'mm' : fmt(v, 3), step: 0.01});
+bindSlider($('#zoom'), v => put('/lens/zoom', {normalised: v}));
+$('#af').onclick = () => { buzz(); put('/lens/focus/doAutoFocus'); toast('Auto focus…', true); };
+
+/* ---------- Record: tap to start, HOLD to stop ---------- */
+async function setRecord(on) {
+  let r = await api('POST', on ? '/transports/0/record' : '/transports/0/stop');
+  if (r.status >= 300 || r.status === 0) r = await put('/transports/0/record', {recording: on});  // older firmware
+}
+holdToConfirm($('#recBtn'), 700, () => {
+  if (state['/transports/0/record']?.recording) setRecord(false);
+}, () => {
+  if (state['/transports/0/record']?.recording) toast('Hold to stop recording', true);
+  else { buzz(30); setRecord(true); }
+});
+
+/* ---------- Lock, full screen, keep awake ---------- */
+let locked = false;
+function setLocked(on) {
+  locked = on; document.body.classList.toggle('locked', on);
+  $('#lockBtn').textContent = on ? '🔒' : '🔓'; $('#lockBtn').classList.toggle('on', on);
+  closeSheet();
+}
+holdToConfirm($('#lockBtn'), 900, () => { if (locked) { setLocked(false); toast('Unlocked', true); } },
+  () => { if (locked) toast('Hold 🔒 to unlock', true); else { buzz(20); setLocked(true); toast('Panel locked – hold 🔒 to unlock', true); } });
+$('#lockOverlay').addEventListener('pointerdown', () => toast('Panel locked – hold 🔒 to unlock', true));
+
+const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+$('#fsBtn').classList.toggle('hidden', !fsOk);
+$('#fsBtn').onclick = () => {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else { const el = d.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+};
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.onrelease = () => wakeLock = null; } } catch {}
+}
+document.addEventListener('pointerdown', keepAwake, {once: true});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+// header height drives the sticky nav offset
+const setHdr = () => document.documentElement.style.setProperty('--hdr', $('#hdr').offsetHeight + 'px');
+new ResizeObserver(setHdr).observe($('#hdr'));
+
+/* ---------- Colour correction ---------- */
+const CC = [
+  // path, title, keys, min, max, step, default
+  ['/colorCorrection/lift',   'Lift',   ['red','green','blue','luma'], -1, 1, 0.005, 0],
+  ['/colorCorrection/gamma',  'Gamma',  ['red','green','blue','luma'], -1.5, 1.5, 0.005, 0],
+  ['/colorCorrection/gain',   'Gain',   ['red','green','blue','luma'], 0, 4, 0.01, 1],
+  ['/colorCorrection/offset', 'Offset', ['red','green','blue','luma'], -1, 1, 0.005, 0],
+];
+const CC_EXTRA = [
+  ['/colorCorrection/contrast', 'Contrast', [['pivot', 0, 1, 0.005, 0.5], ['adjust', 0, 2, 0.01, 1]]],
+  ['/colorCorrection/color', 'Colour', [['hue', -1, 1, 0.005, 0], ['saturation', 0, 2, 0.01, 1]]],
+  ['/colorCorrection/lumaContribution', 'Luma mix', [['lumaContribution', 0, 1, 0.01, 1]]],
+];
+const ccSliders = {};   // path -> {key: input}
+const KEYCLASS = {red: 'r', green: 'g', blue: 'b', luma: 'y'};
+const KEYLABEL = {red: 'R', green: 'G', blue: 'B', luma: 'Y', lumaContribution: 'MIX', saturation: 'SAT',
+                  hue: 'HUE', pivot: 'PIVOT', adjust: 'AMT'};
+
+function sendCC(path, key, v) {
+  const cur = {...(state[path] || {})}; cur[key] = v;
+  state[path] = cur;                       // optimistic, so fast multi-slider moves don't clobber each other
+  put(path, cur);
+}
+function ccCard(path, title, defs) {
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<h2>${title} <button class="btn sm">Reset</button></h2>`;
+  ccSliders[path] = {};
+  for (const [key, min, max, step, def] of defs) {
+    const inp = document.createElement('input');
+    Object.assign(inp, {type: 'range', min, max, step, value: def, className: KEYCLASS[key] || ''});
+    inp.dataset.name = KEYLABEL[key] || key;
+    card.appendChild(inp);
+    enhanceRange(inp, {format: v => fmt(v, 3), step: step * 2});
+    bindSlider(inp, v => sendCC(path, key, v), def);
+    ccSliders[path][key] = inp;
+  }
+  card.querySelector('h2 button').onclick = () => {
+    buzz(20); put(path, Object.fromEntries(defs.map(([k, , , , d]) => [k, d])));
+  };
+  $('#ccGrid').appendChild(card);
+}
+for (const [p, t, keys, mn, mx, st, d] of CC) ccCard(p, t, keys.map(k => [k, mn, mx, st, d]));
+for (const [p, t, defs] of CC_EXTRA) ccCard(p, t, defs);
+holdToConfirm($('#ccResetAll'), 700, () => {
+  for (const [p, , keys, , , , d] of CC) put(p, Object.fromEntries(keys.map(k => [k, d])));
+  for (const [p, , defs] of CC_EXTRA) put(p, Object.fromEntries(defs.map(([k, , , , d]) => [k, d])));
+  toast('Colour correction reset', true);
+}, () => toast('Hold to reset all colour correction', true));
+$('#ccResetAll').style.position = 'relative';
+
+/* ---------- Render camera state into the UI ---------- */
+function render(path) {
+  const v = state[path] || {};
+  switch (path) {
+    case '/system/product':
+      $('#camName').textContent = v.productName || v.deviceName || 'Camera'; break;
+    case '/system': {
+      const vf = v.videoFormat || {}, c = v.codecFormat || {};
+      $('#fmt').textContent = [vf.name, vf.frameRate && vf.frameRate + 'p', c.codec].filter(Boolean).join(' · ') || '—';
+      break;
+    }
+    case '/lens/iris': {
+      $('#irisVal').textContent = v.apertureStop ? 'f/' + fmt(v.apertureStop, 1) : 'f/—';
+      const auto = !!v.continuousApertureAutoExposure;
+      $('#irisAuto').classList.toggle('hidden', !auto);
+      if (auto) delete irisEl.dataset.drag;
+      irisEl.disabled = auto;
+      setSlider(irisEl, v.normalised); break;
+    }
+    case '/video/autoExposure':
+      if (v.type) fillAeTypes(v.type);
+      updateAeButtons(); break;
+    case '/video/iso':
+      $('#isoVal').textContent = v.iso ?? '—';
+      markChip($('#isoChips'), v.iso); markChip($('#isoQuick'), v.iso); break;
+    case '/video/gain':
+      $('#gainVal').textContent = v.gain !== undefined ? `${v.gain > 0 ? '+' : ''}${v.gain} dB` : '';
+      markChip($('#gainChips'), v.gain); break;
+    case '/video/whiteBalance':
+      $('#wbVal').textContent = v.whiteBalance ?? '—'; markChip($('#wbChips'), v.whiteBalance); break;
+    case '/video/whiteBalanceTint':
+      setSlider(tintEl, v.whiteBalanceTint); break;
+    case '/video/shutter': {
+      if (v.shutterSpeed !== undefined && v.shutterAngle === undefined) shutterMode = 'speed';
+      else if (v.shutterAngle !== undefined) shutterMode = 'angle';
+      $('#shutVal').textContent = v.shutterAngle !== undefined ? (v.shutterAngle / 100) + '°'
+        : v.shutterSpeed !== undefined ? '1/' + v.shutterSpeed : '—';
+      $('#shutUnit').textContent = (shutterMode === 'angle' ? 'ANGLE' : 'SPEED') + ' ▾';
+      const auto = !!v.continuousShutterAutoExposure;
+      $('#shutAuto').classList.toggle('hidden', !auto);
+      $('#shutStepper').classList.toggle('inactive', auto);
+      if (openSheetEl?.id === 'sheet-shutter') buildShutter();
+      break;
+    }
+    case '/video/ndFilter':
+      $('#ndVal').textContent = v.stop !== undefined ? (v.stop ? v.stop + ' stops' : 'clear') : '';
+      markChip($('#ndChips'), v.stop); break;
+    case '/lens/focus':
+      setSlider($('#focus'), v.normalised); break;
+    case '/lens/zoom':
+      setSlider($('#zoom'), v.normalised); break;
+    case '/transports/0/record': {
+      const on = !!v.recording;
+      $('#recBtn').classList.toggle('on', on); $('#recTxt').textContent = on ? 'STOP' : 'REC'; break;
+    }
+    case '/camera/tallyStatus': {
+      const s = String(v.status || 'None'), t = $('#tally');
+      const prog = /program/i.test(s), prev = !prog && /preview/i.test(s);
+      t.textContent = prog ? 'ON AIR' : prev ? 'PREVIEW' : 'TALLY —';
+      t.className = 'pill' + (prog ? ' program' : prev ? ' preview' : '');
+      document.body.classList.toggle('program', prog); document.body.classList.toggle('preview', prev);
+      break;
+    }
+    case '/camera/power': {
+      const b = (v.batteries || [])[0] || {};
+      const pct = b.chargeRemainingPercent;
+      const mv = b.milliVolt ?? v.milliVolt;
+      $('#batt').textContent = (/batt/i.test(v.source || '') ? '🔋 ' : '🔌 ') +
+        ([pct !== undefined ? pct + '%' : null, mv ? (mv / 1000).toFixed(1) + 'V' : null].filter(Boolean).join(' ') || '—');
+      break;
+    }
+    case '/colorCorrection/gain': {
+      const t = gainToTrim(v.luma ?? 1);
+      setSlider(trimEl, t);
+      if (trimCheck === null) trimCheck = t;
+    }
+    // falls through to update the Color tab sliders
+    default:
+      if (ccSliders[path]) for (const [k, inp] of Object.entries(ccSliders[path])) setSlider(inp, v[k]);
+  }
+  scheduleStateView();
+}
+
+/* ---------- Static info: supported values and ranges ---------- */
+const META_PATHS = ['/system/product', '/lens/iris/description', '/lens/focus/description', '/lens/zoom/description',
+  '/video/supportedISOs', '/video/supportedGains', '/video/supportedShutters', '/video/supportedNDFilters',
+  '/video/whiteBalance/description', '/video/whiteBalanceTint/description', '/presets'];
+async function loadMeta() {
+  await Promise.all(META_PATHS.map(async p => {
+    const r = await api('GET', p);
+    meta[p] = r.status === 200 ? r.data : null;
+  }));
+  if (meta['/system/product']) { state['/system/product'] = meta['/system/product']; render('/system/product'); }
+
+  const isos = isoList(), natives = nativeIsos().filter(x => isos.includes(x));
+  $('#card-gain').classList.toggle('inactive', !isos.length);
+  const isNative = v => natives.includes(v) ? 'native' : '';
+  chips($('#isoChips'), isos, v => v, state['/video/iso']?.iso, v => { setIso(v); closeSheet(); }, isNative);
+  // quick buttons on the main tile: the native ISOs if known, otherwise a few common ones
+  const quick = natives.length ? natives : [400, 800, 1600, 3200].filter(x => isos.includes(x));
+  chips($('#isoQuick'), quick, v => v, state['/video/iso']?.iso, setIso, isNative);
+
+  const gains = meta['/video/supportedGains']?.supportedGains || [];
+  $('#gainBox').classList.toggle('hidden', !gains.length);
+  chips($('#gainChips'), gains, v => (v > 0 ? '+' : '') + v + ' dB', state['/video/gain']?.gain, v => {
+    optimistic('/video/gain', {gain: v}); put('/video/gain', {gain: v}); closeSheet();
+  });
+
+  const nds = meta['/video/supportedNDFilters']?.supportedStops || [];
+  $('#card-nd').classList.toggle('hidden', !nds.length);
+  chips($('#ndChips'), nds, v => v ? v + ' st' : 'Clear', state['/video/ndFilter']?.stop, v => put('/video/ndFilter', {stop: v}));
+
+  const td = meta['/video/whiteBalanceTint/description']?.whiteBalanceTint;
+  if (td) { tintEl.min = td.min; tintEl.max = td.max; tintEl.value = tintEl.value; }
+
+  const irisD = meta['/lens/iris/description'];
+  $('#irisNote').textContent = irisD && irisD.controllable === false ? 'lens not controllable' :
+    irisD?.apertureStop ? `f/${irisD.apertureStop.min}–${irisD.apertureStop.max}` : '';
+  const zoomD = meta['/lens/zoom/description'];
+  $('#zoomRow').classList.toggle('hidden', !zoomD || zoomD.controllable === false);
+
+  for (const k in state) render(k);
+}
+
+/* ---------- Connection to our server ---------- */
+function setConn(ok, info) {
+  connected = ok;
+  $('#dot').classList.toggle('on', ok);
+  $('#connInfo').textContent = info || (ok ? 'connected' : 'offline');
+}
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'snapshot') {
+      const old = Object.keys(state);
+      for (const k in state) delete state[k];
+      Object.assign(state, m.state); setConn(m.connected, m.info);
+      for (const k of old) if (!(k in state)) render(k);   // blank out values from a previous camera
+      if (/no camera set/i.test(m.info || '')) openSettings();
+      for (const k in state) render(k);
+      if (m.connected) loadMeta();
+    } else if (m.type === 'change') {
+      state[m.property] = m.value; render(m.property); logEvent(m.property, m.value);
+    } else if (m.type === 'status') {
+      const was = connected; setConn(m.connected, m.info);
+      if (m.connected && !was) loadMeta();
+    }
+  };
+  ws.onclose = () => { setConn(false, 'CCU server disconnected – retrying'); setTimeout(connect, 1500); };
+}
+
+/* ---------- Advanced tab ---------- */
+const ALL_PATHS = [...new Set([...META_PATHS, '/lens/iris', '/lens/focus', '/lens/focus/doAutoFocus', '/lens/zoom',
+  '/lens/opticalImageStabilization', '/video/iso', '/video/gain', '/video/whiteBalance', '/video/whiteBalance/doAuto',
+  '/video/whiteBalanceTint', '/video/ndFilter', '/video/ndFilter/displayMode', '/video/shutter', '/video/shutter/measurement',
+  '/video/flickerFreeShutters', '/video/autoExposure', '/video/detailSharpening', '/video/detailSharpeningLevel',
+  '/camera/colorBars', '/camera/programFeedDisplay', '/camera/tallyStatus', '/camera/power', '/camera/timingReferenceLock',
+  '/transports/0', '/transports/0/record', '/transports/0/stop', '/transports/0/play', '/transports/0/timecode',
+  '/transports/0/clipIndex', '/colorCorrection/lift', '/colorCorrection/gamma', '/colorCorrection/gain',
+  '/colorCorrection/offset', '/colorCorrection/contrast', '/colorCorrection/color', '/colorCorrection/lumaContribution',
+  '/presets', '/presets/active', '/system', '/system/codecFormat', '/system/supportedCodecFormats', '/system/videoFormat',
+  '/system/supportedVideoFormats', '/system/format', '/system/supportedFormats', '/audio/channels', '/audio/supportedInputs',
+  '/audio/channel/0/input', '/audio/channel/0/level', '/audio/channel/0/phantomPower', '/audio/channel/1/level',
+  '/event/list'])].sort();
+$('#paths').innerHTML = ALL_PATHS.map(p => `<option value="${p}">`).join('');
+const QUICK = [['GET', '/system/supportedFormats'], ['GET', '/system/format'], ['GET', '/audio/channels'],
+  ['PUT', '/camera/colorBars', {enabled: true}], ['PUT', '/camera/colorBars', {enabled: false}],
+  ['GET', '/video/autoExposure'], ['GET', '/presets'], ['GET', '/event/list']];
+for (const [m, p, b] of QUICK) {
+  const c = document.createElement('button'); c.className = 'chip';
+  c.textContent = `${m} ${p}${b ? ' ' + JSON.stringify(b) : ''}`;
+  c.onclick = () => { $('#exMethod').value = m; $('#exPath').value = p; $('#exBody').value = b ? JSON.stringify(b, null, 2) : ''; sendExplorer(); };
+  $('#exQuick').appendChild(c);
+}
+async function sendExplorer() {
+  const m = $('#exMethod').value, p = $('#exPath').value.trim();
+  if (!p.startsWith('/')) { toast('Path must start with /'); return; }
+  let body;
+  const raw = $('#exBody').value.trim();
+  if (raw && m !== 'GET') { try { body = JSON.parse(raw); } catch { toast('Body is not valid JSON'); return; } }
+  $('#exOut').textContent = '…';
+  const r = await api(m, p, body);
+  $('#exOut').textContent = `HTTP ${r.status}\n` + (r.data === null ? '(no content)' : JSON.stringify(r.data, null, 2));
+  if (m === 'GET' && r.status === 200 && !$('#exBody').value.trim()) $('#exBody').value = JSON.stringify(r.data, null, 2);
+}
+$('#exSend').onclick = sendExplorer;
+$('#exPath').addEventListener('keydown', e => { if (e.key === 'Enter') sendExplorer(); });
+$('#copyState').onclick = () => navigator.clipboard?.writeText(JSON.stringify(state, null, 2));
+
+let svTimer;
+function scheduleStateView() {
+  clearTimeout(svTimer);
+  svTimer = setTimeout(() => { if ($('#tab-advanced').classList.contains('active')) $('#stateView').textContent = JSON.stringify(state, null, 2); }, 200);
+}
+function logEvent(p, v) {
+  const l = $('#log');
+  l.textContent = `${new Date().toLocaleTimeString()}  ${p}  ${JSON.stringify(v)}\n` + l.textContent.slice(0, 6000);
+}
+
+/* ---------- Tabs and keyboard ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  buzz();
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  scheduleStateView();
+});
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (locked) return;
+  if (e.key === 'Escape') closeSheet();
+  else if (e.key === '[') nudgeIris(-0.01);
+  else if (e.key === ']') nudgeIris(0.01);
+  else if (e.key === '-') stepIso(-1);
+  else if (e.key === '=' || e.key === '+') stepIso(1);
+  else if (e.key === 'a' || e.key === 'A') toggleAE();
+});
+
+/* ---------- Camera finder ---------- */
+let scanning = false;
+async function scanNetwork() {
+  if (scanning) return;
+  scanning = true; buzz();
+  const btn = $('#scanBtn'), res = $('#scanResults'), info = $('#scanInfo');
+  btn.classList.add('busy'); btn.disabled = true; $('#scanTxt').textContent = 'Scanning the network…';
+  res.innerHTML = ''; info.classList.add('hidden');
+  try {
+    const r = await fetch('/ccu/scan', {method: 'POST'});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    const current = $('#setCamera').value.trim();
+    for (const c of d.cameras) {
+      const b = document.createElement('button'); b.className = 'camhit';
+      const isCur = current && (current === c.address || current === c.hostname);
+      if (isCur) b.classList.add('current');
+      b.innerHTML = `<span class="ico">🎥</span><div><b></b><span></span></div><span class="go">${isCur ? 'Connected' : 'Connect ›'}</span>`;
+      b.querySelector('b').textContent = c.productName || 'Blackmagic camera';
+      b.querySelector('div span').textContent = [c.address === 'demo' ? 'simulated camera' : c.address,
+        c.hostname, c.softwareVersion && 'firmware ' + c.softwareVersion, c.needsLogin && 'needs login'].filter(Boolean).join(' · ');
+      b.onclick = () => connectTo(c);
+      res.appendChild(b);
+    }
+    const nets = d.networks.map(n => n.network).join(', ') || 'none found';
+    let msg = d.cameras.length
+      ? `Found ${d.cameras.length} camera${d.cameras.length > 1 ? 's' : ''}. Tap one to connect.`
+      : 'No cameras found. Check the camera is powered on, its Ethernet adapter is plugged in, and network access is enabled in Blackmagic Camera Setup (firmware 8.6+).';
+    msg += ` (Searched ${d.addressesScanned} addresses on ${nets} in ${d.seconds}s.)`;
+    if (d.loginDevices?.length) msg += ` Other devices asking for a login: ${d.loginDevices.join(', ')} – one of these may be a camera with login turned on.`;
+    info.textContent = msg; info.classList.remove('hidden');
+    buzz(d.cameras.length ? 30 : 8);
+  } catch (e) {
+    info.textContent = 'Scan failed: ' + e.message; info.classList.remove('hidden');
+  } finally {
+    scanning = false; btn.classList.remove('busy'); btn.disabled = false; $('#scanTxt').textContent = '🔍 Scan again';
+  }
+}
+async function connectTo(c) {
+  buzz(20);
+  const body = c.address === 'demo' ? {mock: true}
+    : {camera: c.address, mock: false, https: $('#setHttps').checked, user: $('#setUser').value.trim()};
+  if (c.address !== 'demo') $('#setCamera').value = c.address;
+  if (c.needsLogin && !body.user) { toast('This camera needs a login – enter the user and password, then Save', true); $('#setUser').focus(); return; }
+  if ($('#setPass').value) body.password = $('#setPass').value;
+  const r = await fetch('/ccu/config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (r.ok) { closeSettings(); toast('Connecting to ' + (c.productName || c.address), true); } else toast('Could not save settings');
+}
+$('#scanBtn').onclick = scanNetwork;
+
+/* ---------- Settings ---------- */
+async function openSettings(autoScan = false) {
+  if ($('#settings').classList.contains('open')) return;
+  closeSheet();
+  try {
+    const c = await (await fetch('/ccu/config')).json();
+    $('#setCamera').value = c.camera || ''; $('#setUser').value = c.user || '';
+    $('#setPass').value = ''; $('#setPass').placeholder = c.passwordSet ? '(saved – leave blank to keep)' : '';
+    $('#setHttps').checked = !!c.https; $('#setMock').checked = !!c.mock;
+    $('#setHint').textContent = `This CCU is also reachable from other devices on port ${c.port}.`;
+  } catch (e) { $('#setHint').textContent = 'Could not load settings: ' + e; }
+  $('#settings').classList.add('open');
+  $('#scanResults').innerHTML = ''; $('#scanInfo').classList.add('hidden'); $('#scanTxt').textContent = '🔍 Find cameras on the network';
+  if (autoScan || !$('#setCamera').value.trim() && !$('#setMock').checked) scanNetwork();
+}
+function closeSettings() { $('#settings').classList.remove('open'); if (/^#(settings|scan)$/.test(location.hash)) history.replaceState(null, '', location.pathname); }
+$('#gearBtn').onclick = () => openSettings();
+$('#setCancel').onclick = closeSettings;
+$('#settings').addEventListener('click', e => { if (e.target.id === 'settings') closeSettings(); });
+$('#setCamera').addEventListener('keydown', e => { if (e.key === 'Enter') $('#setSave').click(); });
+$('#setSave').onclick = async () => {
+  const body = {camera: $('#setCamera').value.trim(), user: $('#setUser').value.trim(),
+                https: $('#setHttps').checked, mock: $('#setMock').checked};
+  if ($('#setPass').value) body.password = $('#setPass').value;
+  if (!body.user) body.password = '';
+  if (!body.camera && !body.mock) { toast('Enter the camera address, or tick demo mode'); return; }
+  const r = await fetch('/ccu/config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (r.ok) closeSettings(); else toast('Saving settings failed');
+};
+if (location.hash === '#settings') openSettings();
+if (location.hash === '#scan') openSettings(true);
+
+updateAeButtons();
+connect();
+</script>
+</body>
+</html>
