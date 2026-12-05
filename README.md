@@ -3,6 +3,33 @@
 A small Python web server that talks to the camera's **Camera Control REST API** and serves a CCU-style page
 you can open from any laptop, tablet or phone on the network.
 
+## Two ways to run it
+
+| | **BMD-CCU.html** (standalone) | **Server / tray app** (`server.py`, `BMD-CCU.exe`) |
+|---|---|---|
+| Install | Nothing. Open one file in a browser | Python, or the exe |
+| Several tablets/phones at once | Each opens its own copy of the file | Everyone opens one address, and they all stay in sync |
+| Finding cameras | Scans the network you type in, plus default camera names | Scans every network adapter automatically |
+| Camera login | Works over HTTP. Live updates may fall back to polling | Full support |
+| Tray icon, start with Windows | No | Yes |
+
+### Standalone: BMD-CCU.html
+
+1. Copy `BMD-CCU.html` to the computer, tablet or phone (email it, AirDrop it, or put it on a USB stick).
+2. Open it in Chrome, Edge or Safari on a device on the same network as the camera.
+3. Tap **⚙**, then **Find cameras**, then tap your camera. The page remembers it next time.
+
+Things to know:
+- Open the file **locally** (`file://…`) or serve it over plain `http://`. If it's served over `https://` (for example from
+  GitHub Pages), the browser blocks plain-HTTP camera access. In that case turn on HTTPS on the camera (*Generate Certificate*
+  in Camera Setup) and tick *Use HTTPS*.
+- It talks to the camera directly, so the camera has to accept requests from a web page. Other browser-based camera
+  controllers rely on this too. If yours refuses, use the server version, which has no such restriction.
+- *Demo mode* runs a simulated camera inside the page, so you can try the controls without hardware.
+- Developers: the shared UI lives in `static/index.html`. After changing it, run `python tools/make_standalone.py` to
+  rebuild `BMD-CCU.html`. The standalone-only parts (direct camera access, demo camera, browser scan) are edited in
+  `BMD-CCU.html` itself, and the tool keeps them.
+
 ## Camera setup (Pocket 4K / 6K)
 
 1. Update the camera to **firmware 8.6 or later**.
@@ -142,6 +169,8 @@ browser  ◀──websocket /ws── server.py  ◀──websocket── camera
 | `icon.py` | Draws the icon (`python icon.py` regenerates `assets/icon.ico`) |
 | `bmd-ccu.spec`, `version_info.txt` | PyInstaller build definition and Windows file properties |
 | `build.bat` | One-click Windows build |
+| `BMD-CCU.html` | Standalone single-file CCU (no server) |
+| `tools/make_standalone.py` | Rebuilds `BMD-CCU.html` from `static/index.html` |
 
 ## Extending it
 

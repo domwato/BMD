@@ -815,8 +815,10 @@ $('#af').onclick = () => { buzz(); put('/lens/focus/doAutoFocus'); toast('Auto f
 
 /* ---------- Record: tap to start, HOLD to stop ---------- */
 async function setRecord(on) {
-  let r = await api('POST', on ? '/transports/0/record' : '/transports/0/stop');
-  if (r.status >= 300 || r.status === 0) r = await put('/transports/0/record', {recording: on});  // older firmware
+  // PUT {recording} is what working camera clients use; POST record/stop is the newer documented form.
+  let r = await api('PUT', '/transports/0/record', {recording: on});
+  if (r.status >= 300 || r.status === 0) r = await api('POST', on ? '/transports/0/record' : '/transports/0/stop');
+  if (r.status >= 300 || r.status === 0) toast(`Record: ${r.status} ${JSON.stringify(r.data ?? '')}`);
 }
 holdToConfirm($('#recBtn'), 700, () => {
   if (state['/transports/0/record']?.recording) setRecord(false);

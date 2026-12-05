@@ -205,8 +205,11 @@ class RealCamera:
                 async with self.session.ws_connect(self.ws_url, heartbeat=10) as ws:
                     await self.hub.set_connected(True, "live (websocket)")
                     await self._seed()
-                    await ws.send_json({"type": "request",
-                                        "data": {"action": "subscribe", "properties": WATCHED}})
+                    # one property per message, as proven camera clients do: an unsupported
+                    # property then can't make the camera reject the whole subscription
+                    for prop in WATCHED:
+                        await ws.send_json({"type": "request",
+                                            "data": {"action": "subscribe", "properties": [prop]}})
                     async for msg in ws:
                         if msg.type == WSMsgType.TEXT:
                             try:
