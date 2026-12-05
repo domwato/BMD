@@ -102,7 +102,7 @@ If nothing turns up, check:
 The page is built for **touch screens first** (tablet or phone), and it works the same with a mouse.
 
 - **CCU tab:**
-  - **Iris:** a big vertical fader. Push up to open. The ▲/▼ buttons move one iris step (the lens's own step, normally ⅓ stop). The small △/▽ FINE buttons move a tenth of a step. AUTO and ONE-SHOT sit underneath.
+  - **Iris:** a big vertical fader. Push up to open. The ▲/▼ buttons move one iris step (the lens's own step, normally ⅓ stop). AUTO and ONE-SHOT sit underneath.
   - **ISO, shutter and Kelvin:** big **− value +** steppers. Hold − or + to repeat. Tap the value to get a full-screen picker
     (native ISOs are marked).
   - **Other controls:** quick native-ISO buttons, WB presets and Auto WB, tint, focus with auto focus, zoom, and ND
@@ -132,7 +132,7 @@ Other touch details:
 - **iPad/iPhone:** in Safari, tap Share, then Add to Home Screen.
 - **Android:** in Chrome, open the ⋮ menu, then Add to Home screen.
 
-Keyboard: `[` / `]` fine iris, `-` / `=` ISO, `A` toggles auto exposure, `Esc` closes a picker.
+Keyboard: `[` / `]` iris open/close, `-` / `=` ISO, `A` toggles auto exposure, `Esc` closes a picker.
 
 **Auto exposure** (*Auto exposure options…* under the iris) lets the camera drive iris, shutter, or both.
 *AUTO* is continuous. *ONE-SHOT* exposes once and goes back to manual. While auto is on, the iris and/or shutter controls are locked
