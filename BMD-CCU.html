@@ -131,6 +131,8 @@
   .fader.disabled .ftrack,.fader.disabled .fstep{pointer-events:none}
   .fader.vertical{flex-direction:column;flex:1}
   .fader.vertical .fstep{width:auto;height:72px}
+  .fader.vertical .fstep.fine{height:48px;font-size:15px;background:var(--panel2);flex-direction:row;gap:6px}
+  .fader.vertical .fstep.fine small{font-size:11px}
   .fader.vertical .ftrack{min-height:220px;cursor:ns-resize}
   .fader.vertical .ffill{left:0;right:0;top:auto;bottom:0;background:linear-gradient(0deg,rgba(242,163,58,.2),rgba(242,163,58,.5))}
   .fader.vertical .fthumb{left:8px;right:8px;top:auto;bottom:auto;width:auto;height:8px;margin:0 0 -4px 0;border-radius:4px}
@@ -495,7 +497,7 @@ function holdToConfirm(btn, ms, onDone, onShort) {
 const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
 const disabledDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'disabled');
 function enhanceRange(inp, opts = {}) {
-  const vertical = 'vertical' in inp.dataset, invert = 'invert' in inp.dataset;
+  const vertical = 'vertical' in inp.dataset, invert = () => 'invert' in inp.dataset;
   const wrap = document.createElement('div');
   wrap.className = 'fader' + (vertical ? ' vertical' : '') + (inp.className ? ' ' + inp.className : '');
   const minus = `<button class="fstep" data-d="-1" aria-label="decrease">${inp.dataset.minus || '−'}</button>`;
@@ -508,8 +510,8 @@ function enhanceRange(inp, opts = {}) {
         thumb = wrap.querySelector('.fthumb'), label = wrap.querySelector('.flabel');
   const lo = () => +inp.min, hi = () => +inp.max;
   // "position" 0..1 along the fader in its visual direction (up / right = 1)
-  const posOf = v => { const p = (v - lo()) / ((hi() - lo()) || 1); return invert ? 1 - p : p; };
-  const valOf = p => lo() + (invert ? 1 - p : p) * (hi() - lo());
+  const posOf = v => { const p = (v - lo()) / ((hi() - lo()) || 1); return invert() ? 1 - p : p; };
+  const valOf = p => lo() + (invert() ? 1 - p : p) * (hi() - lo());
   function sync() {
     const v = +valueDesc.get.call(inp), p = clamp(posOf(v), 0, 1) * 100;
     if (vertical) { fill.style.height = p + '%'; thumb.style.bottom = p + '%'; }
@@ -567,7 +569,7 @@ function enhanceRange(inp, opts = {}) {
     if (opts.onStep) { opts.onStep(dir, n); return; }
     const step = opts.step ?? (+inp.step || (hi() - lo()) / 100);
     const mult = n > 12 ? 4 : 1;
-    const v = clamp(+inp.value + (invert ? -dir : dir) * step * mult, lo(), hi());
+    const v = clamp(+inp.value + (invert() ? -dir : dir) * step * mult, lo(), hi());
     valueDesc.set.call(inp, v); sync(); emit('input'); emit('change');
   }));
   sync();
@@ -646,19 +648,57 @@ async function readIris() {
   if (r.status === 200 && r.data) { state['/lens/iris'] = r.data; render('/lens/iris'); return r.data; }
   return null;
 }
+/* How the camera's "normalised" iris value relates to opening/closing, learned from a real step:
+   normDir +1 = normalised grows as the iris closes; normPerStep = normalised change for one camera step. */
+let normDir = 0, normPerStep = 0;
+try { normDir = +(localStorage.getItem('ccu.normDir') || 0); normPerStep = +(localStorage.getItem('ccu.normPerStep') || 0); } catch {}
+function guessNormDir() {
+  if (normDir) return normDir;
+  // not learned yet: compare where apertureStop sits in its range with the normalised value
+  const v = state['/lens/iris'], d = meta['/lens/iris/description']?.apertureStop;
+  if (v?.apertureStop != null && v.normalised != null && d?.min != null && d.max > d.min) {
+    const p = (v.apertureStop - d.min) / (d.max - d.min);           // 0 = wide open, 1 = closed
+    if (Math.abs(p - 0.5) > 0.15) return Math.abs(v.normalised - p) <= Math.abs(v.normalised - (1 - p)) ? 1 : -1;
+  }
+  return 1;
+}
+function applyIrisDirection() {
+  // the fader shows "up = open": invert it when normalised grows as the iris closes
+  if (guessNormDir() > 0) irisEl.dataset.invert = ''; else delete irisEl.dataset.invert;
+  irisEl.value = irisEl.value;                                       // redraw
+}
+function learnIris(before, after) {
+  if (!before || !after || before.apertureStop == null || after.apertureStop == null) return;
+  const dS = after.apertureStop - before.apertureStop, dN = (after.normalised ?? 0) - (before.normalised ?? 0);
+  if (!dS || !dN) return;
+  normDir = Math.sign(dN / dS); normPerStep = Math.abs(dN);
+  try { localStorage.setItem('ccu.normDir', normDir); localStorage.setItem('ccu.normPerStep', normPerStep); } catch {}
+  applyIrisDirection();
+}
+/* Fine: a tenth of one camera step, by nudging the normalised value (adjustmentStep only takes whole steps). */
+function irisFine(open) {
+  const v = state['/lens/iris'];
+  if (v?.continuousApertureAutoExposure) return irisAutoMsg();
+  if (v?.normalised == null) return toast('Iris position unknown');
+  const d = Math.max((normPerStep || 0.01) * 0.1, 0.0005) * (open ? -1 : 1) * guessNormDir();
+  const n = +clamp(v.normalised + d, 0, 1).toFixed(5);
+  optimistic('/lens/iris', {normalised: n});
+  put('/lens/iris', {normalised: n});
+}
 async function irisStep(open) {
   if (state['/lens/iris']?.continuousApertureAutoExposure) return irisAutoMsg();
   if (irisStepBusy) return;
   irisStepBusy = true;
   try {
     const want = open ? -1 : 1;                                    // direction of apertureStop change
-    const before = state['/lens/iris']?.apertureStop;
+    const beforeObj = {...(state['/lens/iris'] || {})}, before = beforeObj.apertureStop;
     const r = await api('PUT', '/lens/iris', {adjustmentStep: want * irisSign});
     if (r.status === 403) return irisAutoMsg();
     if (r.status >= 300 || r.status === 0) { await irisByStops(want / 3); return; }   // camera without adjustmentStep
-    if (!irisSignKnown && before !== undefined) {
+    if ((!irisSignKnown || !normDir) && before !== undefined) {
       await sleep(300);
-      const after = (await readIris())?.apertureStop;
+      const afterObj = await readIris(), after = afterObj?.apertureStop;
+      learnIris(beforeObj, afterObj);
       if (after !== undefined && after !== before) {
         if (Math.sign(after - before) !== want) {                  // went the wrong way: flip and correct
           irisSign = -irisSign;
@@ -674,12 +714,20 @@ enhanceRange(irisEl, {
   disabledLabel: 'AUTO',
   onStep: dir => irisStep(dir > 0),                // top button = open
 });
-bindSlider(irisEl, v => put('/lens/iris', {normalised: v}));
-function nudgeIris(d) {
-  if (state['/lens/iris']?.continuousApertureAutoExposure) return irisAutoMsg();
-  const n = state['/lens/iris']?.normalised ?? +irisEl.value;
-  const v = clamp(n + d, 0, 1); irisEl.value = v; put('/lens/iris', {normalised: v});
+{ // small fine buttons above OPEN and below CLOSE
+  const wrap = irisEl.nextElementSibling;
+  const mk = (open) => {
+    const b = document.createElement('button');
+    b.className = 'fstep fine'; b.setAttribute('aria-label', open ? 'fine open' : 'fine close');
+    b.innerHTML = open ? '△<small>FINE OPEN</small>' : '▽<small>FINE CLOSE</small>';
+    holdRepeat(b, () => irisFine(open));
+    return b;
+  };
+  wrap.prepend(mk(true)); wrap.append(mk(false));
 }
+applyIrisDirection();
+bindSlider(irisEl, v => put('/lens/iris', {normalised: v}));
+function nudgeIris(d) { irisFine(d < 0); }        // keyboard [ ] = fine open / close
 
 /* ---------- Auto exposure (camera drives iris and/or shutter; there is no auto ISO/gain) ---------- */
 const AE_TYPES = [['Iris', 'Iris only'], ['Shutter', 'Shutter only'],
@@ -1082,6 +1130,7 @@ async function loadMeta() {
   const td = meta['/video/whiteBalanceTint/description']?.whiteBalanceTint;
   if (td) { tintEl.min = td.min; tintEl.max = td.max; tintEl.value = tintEl.value; }
 
+  applyIrisDirection();
   const irisD = meta['/lens/iris/description'];
   $('#irisNote').textContent = irisD && irisD.controllable === false ? 'lens not controllable' :
     irisD?.apertureStop ? `f/${irisD.apertureStop.min}–${irisD.apertureStop.max}` : '';

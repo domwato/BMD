@@ -291,7 +291,8 @@ class MockCamera:
             n = math.log(max(self.F_MIN, min(self.F_MAX, stop)) / self.F_MIN) / span
         n = max(0.0, min(1.0, n))
         f = self.F_MIN * math.exp(n * span)
-        return {"apertureStop": round(f, 1), "normalised": round(n, 4),
+        shown = 1 - n if os.environ.get("MOCK_NORM_INVERT") else n
+        return {"apertureStop": round(f, 1), "normalised": round(shown, 4),
                 "apertureNumber": round(2 * math.log2(f) * 1000)}
 
     async def start(self):
@@ -319,7 +320,8 @@ class MockCamera:
         if not parts or any(t not in ("Iris", "Shutter") for t in parts):
             return 400, {"error": f"bad type {typ!r} (mock accepts Iris, Shutter, Iris,Shutter, Shutter,Iris)"}
         cont = mode == "Continuous"
-        iris = self._iris(n=0.42 if "Iris" in parts and mode != "Off" else self.s["/lens/iris"]["normalised"])
+        iris = (self._iris(n=0.42) if "Iris" in parts and mode != "Off"
+                else self._iris(stop=self.s["/lens/iris"]["apertureStop"]))
         iris["continuousApertureAutoExposure"] = cont and "Iris" in parts
         await self._set("/lens/iris", iris)
         sh = {k: v for k, v in self.s["/video/shutter"].items() if k != "continuousShutterAutoExposure"}
@@ -366,7 +368,8 @@ class MockCamera:
                     steps = int(body["adjustmentStep"]) * int(os.environ.get("MOCK_IRIS_SIGN", "1"))
                     value = self._iris(stop=self.s[path]["apertureStop"] * 2 ** (steps / 6))
                 elif "normalised" in body:
-                    value = self._iris(n=float(body["normalised"]))
+                    n = float(body["normalised"])
+                    value = self._iris(n=1 - n if os.environ.get("MOCK_NORM_INVERT") else n)
                 elif "apertureStop" in body:
                     value = self._iris(stop=float(body["apertureStop"]))
                 else:

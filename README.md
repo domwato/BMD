@@ -102,7 +102,7 @@ If nothing turns up, check:
 The page is built for **touch screens first** (tablet or phone), and it works the same with a mouse.
 
 - **CCU tab:**
-  - **Iris:** a big vertical fader. Push up to open. The ▲/▼ buttons move one iris step (the lens's own step, normally ⅓ stop), and AUTO and ONE-SHOT sit underneath.
+  - **Iris:** a big vertical fader. Push up to open. The ▲/▼ buttons move one iris step (the lens's own step, normally ⅓ stop). The small △/▽ FINE buttons move a tenth of a step. AUTO and ONE-SHOT sit underneath.
   - **ISO, shutter and Kelvin:** big **− value +** steppers. Hold − or + to repeat. Tap the value to get a full-screen picker
     (native ISOs are marked).
   - **Other controls:** quick native-ISO buttons, WB presets and Auto WB, tint, focus with auto focus, zoom, and ND
